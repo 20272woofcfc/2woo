@@ -4,21 +4,49 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>2woo fc</title>
+
+  <!-- 스마트폰 바탕화면(홈 화면 추가) 아이콘 (1:1 정사각형) -->
   <link rel="icon" type="image/png" href="./icon.png" />
   <link rel="apple-touch-icon" sizes="1024x1024" href="./icon.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="2woo fc" />
   <meta name="theme-color" content="#0b3b24" />
+
+  <!-- 카카오톡 링크 공유 미리보기 (가로형 전용 이미지 og-image.png) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://2woofc.vercel.app/" />
   <meta property="og:title" content="2woo fc" />
   <meta property="og:description" content="정보 안내, 출석 체크, 개인 기록, 구단 소식" />
-  <meta property="og:image" content="./icon.png" />
+  <meta property="og:image" content="https://2woofc.vercel.app/og-image.png?v=2" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+
+  <!-- 메신저·SNS 대형 썸네일 호환 -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="2woo fc" />
+  <meta name="twitter:description" content="정보 안내, 출석 체크, 개인 기록, 구단 소식" />
+  <meta name="twitter:image" content="https://2woofc.vercel.app/og-image.png?v=2" />
+
   <style>
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #FFFFFF; }
-    iframe { width: 100%; height: 100%; border: none; display: block; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #FFFFFF;
+    }
+    iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+    }
   </style>
 </head>
 <body>
+  <!-- 구글 앱스 스크립트 웹앱 연결 -->
   <iframe
     src="https://script.google.com/macros/s/AKfycbxr4UAE8y6IGmrp_c0itSGJyqpSEsn1gNnHntIttvstGOBWyOhGa_vQDW-QBTPwBOk/exec"
     allow="geolocation"
