@@ -48,9 +48,166 @@
 <body>
   <!-- 구글 앱스 스크립트 웹앱 연결 -->
   <iframe
+    id="gasAppFrame"
     src="https://script.google.com/macros/s/AKfycbxr4UAE8y6IGmrp_c0itSGJyqpSEsn1gNnHntIttvstGOBWyOhGa_vQDW-QBTPwBOk/exec"
     allow="geolocation"
     title="2woo fc">
   </iframe>
+
+  <!-- 퍼스트파티(2woofc.vercel.app) 영구 자동 로그인 3중 저장소 브리지 -->
+  <script>
+    (function() {
+      const AUTH_KEY = 'YIWOO_FC_PARENT_AUTH_V3';
+      const DASH_KEY = 'YIWOO_FC_PARENT_DASH_V3';
+      const COOKIE_KEY = 'YIWOO_FC_P_AUTH';
+      const IDB_NAME = 'YIWOO_FC_PARENT_DB';
+      const IDB_STORE = 'kv';
+      const frame = document.getElementById('gasAppFrame');
+
+      function writeCookie(str) {
+        try {
+          const sec = location.protocol === 'https:' ? '; Secure; SameSite=Lax' : '; SameSite=Lax';
+          document.cookie = COOKIE_KEY + '=' + encodeURIComponent(str) + '; max-age=315360000; path=/' + sec;
+        } catch (e) {}
+      }
+
+      function readCookie() {
+        try {
+          const parts = (document.cookie || '').split(';');
+          for (let i = 0; i < parts.length; i++) {
+            const idx = parts[i].indexOf('=');
+            if (idx < 0) continue;
+            if (parts[i].slice(0, idx).trim() === COOKIE_KEY) {
+              const raw = decodeURIComponent(parts[i].slice(idx + 1).trim());
+              return raw ? JSON.parse(raw) : null;
+            }
+          }
+        } catch (e) {}
+        return null;
+      }
+
+      function clearCookie() {
+        try {
+          const sec = location.protocol === 'https:' ? '; Secure; SameSite=Lax' : '; SameSite=Lax';
+          document.cookie = COOKIE_KEY + '=; max-age=0; path=/' + sec;
+        } catch (e) {}
+      }
+
+      function openDb() {
+        return new Promise(function(resolve) {
+          if (!window.indexedDB) return resolve(null);
+          try {
+            const req = indexedDB.open(IDB_NAME, 1);
+            req.onupgradeneeded = function() {
+              const db = req.result;
+              if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+            };
+            req.onsuccess = function() { resolve(req.result); };
+            req.onerror = function() { resolve(null); };
+          } catch (e) { resolve(null); }
+        });
+      }
+
+      async function idbPut(key, val) {
+        const db = await openDb();
+        if (!db) return;
+        return new Promise(function(resolve) {
+          try {
+            const tx = db.transaction(IDB_STORE, 'readwrite');
+            tx.objectStore(IDB_STORE).put(val, key);
+            tx.oncomplete = function() { resolve(); };
+            tx.onerror = function() { resolve(); };
+          } catch (e) { resolve(); }
+        });
+      }
+
+      async function idbGet(key) {
+        const db = await openDb();
+        if (!db) return null;
+        return new Promise(function(resolve) {
+          try {
+            const tx = db.transaction(IDB_STORE, 'readonly');
+            const req = tx.objectStore(IDB_STORE).get(key);
+            req.onsuccess = function() { resolve(req.result || null); };
+            req.onerror = function() { resolve(null); };
+          } catch (e) { resolve(null); }
+        });
+      }
+
+      async function idbDel(key) {
+        const db = await openDb();
+        if (!db) return;
+        return new Promise(function(resolve) {
+          try {
+            const tx = db.transaction(IDB_STORE, 'readwrite');
+            tx.objectStore(IDB_STORE).delete(key);
+            tx.oncomplete = function() { resolve(); };
+            tx.onerror = function() { resolve(); };
+          } catch (e) { resolve(); }
+        });
+      }
+
+      async function loadPersistedAuth() {
+        let auth = null;
+        try {
+          const raw = localStorage.getItem(AUTH_KEY);
+          if (raw) auth = JSON.parse(raw);
+        } catch (e) {}
+        if (!auth) auth = readCookie();
+        if (!auth) auth = await idbGet(AUTH_KEY);
+
+        // 한 곳이라도 복원되면 3중 저장소를 모두 재동기화해 삭제 방지
+        if (auth && auth.member && auth.password) {
+          const str = JSON.stringify(auth);
+          try { localStorage.setItem(AUTH_KEY, str); } catch (e) {}
+          writeCookie(str);
+          idbPut(AUTH_KEY, auth);
+          return auth;
+        }
+        return null;
+      }
+
+      function loadPersistedDash() {
+        try {
+          const raw = localStorage.getItem(DASH_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) { return null; }
+      }
+
+      async function sendAuthToFrame(targetWin) {
+        const win = targetWin || (frame && frame.contentWindow);
+        if (!win) return;
+        const auth = await loadPersistedAuth();
+        const dashCache = loadPersistedDash();
+        try {
+          win.postMessage({ type: 'YIWOO_RESTORE_AUTH', auth: auth, dashCache: dashCache }, '*');
+        } catch (e) {}
+      }
+
+      window.addEventListener('message', async function(event) {
+        if (!frame || event.source !== frame.contentWindow) return;
+        const data = event.data;
+        if (!data || typeof data.type !== 'string') return;
+
+        if (data.type === 'YIWOO_BRIDGE_READY') {
+          await sendAuthToFrame(event.source);
+        } else if (data.type === 'YIWOO_SAVE_AUTH' && data.auth && data.auth.member && data.auth.password) {
+          const str = JSON.stringify(data.auth);
+          try { localStorage.setItem(AUTH_KEY, str); } catch (e) {}
+          writeCookie(str);
+          await idbPut(AUTH_KEY, data.auth);
+        } else if (data.type === 'YIWOO_SAVE_DASH' && data.cache) {
+          try { localStorage.setItem(DASH_KEY, JSON.stringify(data.cache)); } catch (e) {}
+        } else if (data.type === 'YIWOO_CLEAR_AUTH') {
+          try {
+            localStorage.removeItem(AUTH_KEY);
+            localStorage.removeItem(DASH_KEY);
+          } catch (e) {}
+          clearCookie();
+          await idbDel(AUTH_KEY);
+        }
+      });
+    })();
+  </script>
 </body>
 </html>
